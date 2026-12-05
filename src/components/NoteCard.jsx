@@ -1,102 +1,204 @@
-import { Clock, Heart, Pin, Tag } from 'lucide-react'
+import { Clock, Link2, Pin, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { getCategoryMeta } from '../data/categories'
-import { getReadingTime, relativeTime } from '../utils/formatters'
+import { getSubjectIcon } from '../data/subjects.js'
+import { relativeTime } from '../utils/formatters.js'
+import { extractWikilinks } from '../utils/wikilinks.js'
 
-// Extract first image src from HTML/Markdown content
-function extractFirstImage(content) {
-  const htmlMatch = content.match(/<img[^>]+src=["']([^"']+)["']/)
-  if (htmlMatch) return htmlMatch[1]
-  const mdMatch = content.match(/!\[[^\]]*\]\(([^)]+)\)/)
-  if (mdMatch) return mdMatch[1]
-  return null
+const STATUS_META = {
+  mastered: { label: 'Mastered', cls: 'badge-status-mastered', dot: 'bg-emerald-400' },
+  needs_review: { label: 'Needs Review', cls: 'badge-status-needs_review', dot: 'bg-rose-400' },
+  in_progress: { label: 'In Progress', cls: 'badge-status-in_progress', dot: 'bg-amber-400' },
 }
 
-export default function NoteCard({ note, onFavorite, onPinned }) {
-  const meta = getCategoryMeta(note.category)
-  const Icon = meta.icon
-  const excerpt = note.content.replace(/<[^>]+>/g, '').replace(/[#*`>_[\]()]/g, '').slice(0, 150)
-  const thumbnail = extractFirstImage(note.content) || note.imageUrl
+export default function NoteCard({
+  note,
+  subject,
+  onTogglePin,
+  onToggleFavorite,
+  compact = false,
+}) {
+  const Icon = getSubjectIcon(subject?.iconName)
+  const color = subject?.color || '#818cf8'
+  const statusInfo = STATUS_META[note.status] || STATUS_META.in_progress
+  const linksCount = extractWikilinks(note.content).length
+  const isPinned = Boolean(note.isPinned ?? note.pinned)
+  const isFavorite = Boolean(note.isFavorite ?? note.favorite)
 
-  return (
-    <article
-      className="glass-card group flex h-full flex-col rounded-2xl overflow-hidden transition duration-300 hover:-translate-y-1 hover:border-sky-300/30"
-      style={note.coverColor ? { borderLeft: `4px solid ${note.coverColor}` } : {}}
-    >
-      {/* Cover color accent strip */}
-      {note.coverColor && !thumbnail && (
-        <div
-          className="h-1.5 w-full"
-          style={{
-            background: `linear-gradient(90deg, ${note.coverColor}99, ${note.coverColor}22)`,
-          }}
-        />
-      )}
-
-      {/* Thumbnail */}
-      {thumbnail && (
-        <div className="h-36 w-full overflow-hidden border-b border-white/10 relative">
-          {note.coverColor && (
-            <div
-              className="absolute inset-x-0 bottom-0 h-1"
-              style={{ background: note.coverColor }}
-            />
-          )}
-          <img
-            src={thumbnail}
-            alt=""
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-          />
-        </div>
-      )}
-
-      <div className="flex flex-1 flex-col p-4">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${meta.glow} ${meta.color}`}>
-            <Icon size={19} />
+  if (compact) {
+    return (
+      <div className="surface-card-hover group flex items-center justify-between gap-4 px-4 py-3">
+        <Link to={`/notes/${note.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+            style={{ backgroundColor: `${color}1c`, color }}
+          >
+            <Icon size={15} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-semibold text-slate-900 group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-300">
+              {note.title}
+            </h3>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span style={{ color }}>{subject?.name || note.category}</span>
+              <span>·</span>
+              <span>{relativeTime(note.updatedAt)}</span>
+              <span>·</span>
+              <span>{note.readingTime} min</span>
+              {linksCount > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-0.5 text-indigo-500 dark:text-indigo-400">
+                    <Link2 size={10} /> {linksCount} links
+                  </span>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              className={`icon-btn h-9 w-9 ${note.pinned ? 'text-champagne' : ''}`}
-              onClick={() => onPinned(note.id)}
-              aria-label="Pin note"
-            >
-              <Pin size={16} />
-            </button>
-            <button
-              className={`icon-btn h-9 w-9 ${note.favorite ? 'text-rose-300' : ''}`}
-              onClick={() => onFavorite(note.id)}
-              aria-label="Favorite note"
-            >
-              <Heart size={16} fill={note.favorite ? 'currentColor' : 'none'} />
-            </button>
-          </div>
-        </div>
-
-        <Link to={`/notes/${note.id}`} className="min-w-0 flex-1">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-sky-300">{note.category}</p>
-          <h2 className="line-clamp-2 text-lg font-black leading-tight text-white">{note.title}</h2>
-          <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-400">{excerpt || 'No content yet.'}</p>
         </Link>
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          {note.tags.slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-semibold text-slate-300"
+        <div className="flex shrink-0 items-center gap-2">
+          <span className={`hidden sm:inline-flex ${statusInfo.cls}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${statusInfo.dot}`} />
+            {statusInfo.label}
+          </span>
+          {onTogglePin && (
+            <button
+              type="button"
+              onClick={() => onTogglePin(note.id)}
+              className={`rounded-lg p-1.5 transition ${
+                isPinned
+                  ? 'bg-indigo-500/15 text-indigo-500'
+                  : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.06]'
+              }`}
+              aria-label="Toggle pin"
             >
-              <Tag size={12} />
-              {tag}
-            </span>
-          ))}
+              <Pin size={13} />
+            </button>
+          )}
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(note.id)}
+              className={`rounded-lg p-1.5 transition ${
+                isFavorite
+                  ? 'bg-amber-500/15 text-amber-400'
+                  : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.06]'
+              }`}
+              aria-label="Toggle star"
+            >
+              <Star size={13} className={isFavorite ? 'fill-current' : ''} />
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <article className="surface-card-hover group relative flex h-full flex-col overflow-hidden">
+      {/* Domain color hairline */}
+      <div
+        className="h-[2px] w-full opacity-80"
+        style={{ background: `linear-gradient(90deg, ${color}, transparent)` }}
+      />
+
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        {/* Top Row: Domain + Pin/Star */}
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold"
+            style={{ backgroundColor: `${color}18`, color }}
+          >
+            <Icon size={12} />
+            <span className="truncate max-w-[140px]">{subject?.name || note.category}</span>
+          </span>
+
+          <div className="flex items-center gap-1">
+            {onTogglePin && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault()
+                  onTogglePin(note.id)
+                }}
+                className={`rounded-lg p-1.5 transition ${
+                  isPinned
+                    ? 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
+                    : 'text-slate-400 opacity-60 hover:bg-slate-100 hover:opacity-100 dark:hover:bg-white/[0.06]'
+                }`}
+                aria-label="Toggle pin"
+              >
+                <Pin size={13} />
+              </button>
+            )}
+            {onToggleFavorite && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault()
+                  onToggleFavorite(note.id)
+                }}
+                className={`rounded-lg p-1.5 transition ${
+                  isFavorite
+                    ? 'bg-amber-500/15 text-amber-400'
+                    : 'text-slate-400 opacity-60 hover:bg-slate-100 hover:opacity-100 dark:hover:bg-white/[0.06]'
+                }`}
+                aria-label="Toggle star"
+              >
+                <Star size={13} className={isFavorite ? 'fill-current' : ''} />
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs font-semibold text-slate-500">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock size={13} />
-            {relativeTime(note.updatedAt)}
+        {/* Title & Excerpt */}
+        <Link to={`/notes/${note.id}`} className="mt-3 block flex-1">
+          <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 transition group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-300">
+            {note.title}
+          </h3>
+          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            {note.excerpt}
+          </p>
+        </Link>
+
+        {/* Tags */}
+        {note.tags?.length > 0 && (
+          <div className="mt-3.5 flex flex-wrap gap-1.5">
+            {note.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md border border-slate-200/80 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-slate-400"
+              >
+                #{tag}
+              </span>
+            ))}
+            {note.tags.length > 3 && (
+              <span className="font-mono text-[10px] text-slate-400">
+                +{note.tags.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Footer Telemetry */}
+        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-white/[0.06] dark:text-slate-400">
+          <span className={statusInfo.cls}>
+            <span className={`h-1.5 w-1.5 rounded-full ${statusInfo.dot}`} />
+            {statusInfo.label}
           </span>
-          <span>{getReadingTime(note.content)} min read</span>
+
+          <div className="flex items-center gap-2.5 font-mono text-[10px]">
+            {linksCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-indigo-500 dark:text-indigo-400">
+                <Link2 size={11} />
+                {linksCount}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1">
+              <Clock size={11} />
+              {note.readingTime}m
+            </span>
+          </div>
         </div>
       </div>
     </article>
