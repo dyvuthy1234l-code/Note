@@ -1,6 +1,7 @@
 export const appConfig = {
   appName: 'MyDevWiki',
-  appTagline: 'A polished private wiki for notes, fixes, bookmarks, and learning logs.',
+  appVersion: 'v3.0',
+  appSubtitle: 'Engineering Knowledge OS',
+  appTagline: 'Local-first RFCs, architecture specs, postmortems & interactive knowledge graph.',
   storagePrefix: 'mydevwiki',
-  supportEmail: 'admin@example.com',
 }
