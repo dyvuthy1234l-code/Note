@@ -1,24 +1,23 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import {
   clearSession,
+  DEFAULT_WORKSPACE_USER,
   loadSession,
   localLogin,
   localRegister,
   saveSession,
-} from '../utils/storage'
+} from '../utils/storage.js'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser]       = useState(null)
-  const [loading, setLoading] = useState(true)
-
-  // Restore session on mount
-  useEffect(() => {
+  // Instant Live Workspace boot: restore saved user OR default seamlessly to DY VUTHY's live workspace
+  const [user, setUser] = useState(() => {
     const stored = loadSession()
-    if (stored) setUser(stored)
-    setLoading(false)
-  }, [])
+    if (stored) return stored
+    saveSession(DEFAULT_WORKSPACE_USER)
+    return DEFAULT_WORKSPACE_USER
+  })
 
   const value = useMemo(() => {
     const register = ({ username, email, password }) => {
@@ -35,16 +34,29 @@ export function AuthProvider({ children }) {
       return u
     }
 
+    const enterGuestWorkspace = () => {
+      saveSession(DEFAULT_WORKSPACE_USER)
+      setUser(DEFAULT_WORKSPACE_USER)
+      return DEFAULT_WORKSPACE_USER
+    }
+
     const logout = () => {
       clearSession()
       setUser(null)
     }
 
-    // kept for API-compat with the rest of the codebase
     const getToken = () => null
 
-    return { user, loading, login, register, logout, getToken }
-  }, [user, loading])
+    return {
+      user,
+      loading: false,
+      login,
+      register,
+      logout,
+      enterGuestWorkspace,
+      getToken,
+    }
+  }, [user])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
